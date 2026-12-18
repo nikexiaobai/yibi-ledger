@@ -1,0 +1,21 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+keystore.properties
+keystore/
+
+# 153 MB offline ASR model — exceeds GitHub's 100 MB file limit.
+# Download it from the GitHub Release assets and place it here:
+# https://github.com/nikexiaobai/yibi-ledger/releases
+/app/src/main/assets/offline_asr/sensevoice-zh.zip
