@@ -4,11 +4,14 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.yibi.ledger.data.AppIconSwitcher
+import com.yibi.ledger.data.AppUpdater
 import com.yibi.ledger.data.CategorySaveResult
+import com.yibi.ledger.data.InstallOutcome
 import com.yibi.ledger.data.LedgerRepository
 import com.yibi.ledger.data.PendingPaymentStore
 import com.yibi.ledger.data.SaveOutcome
 import com.yibi.ledger.data.SettingsStore
+import com.yibi.ledger.data.UpdateState
 import com.yibi.ledger.domain.AppIconStyle
 import com.yibi.ledger.domain.AppSettings
 import com.yibi.ledger.domain.Category
@@ -52,6 +55,7 @@ sealed interface AppDestination {
 class LedgerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = LedgerRepository(application)
     private val settingsStore = SettingsStore(application)
+    private val appUpdater = AppUpdater(application)
 
     init {
         // Keep the launcher alias in sync with the stored choice (e.g. after an app update).
@@ -81,6 +85,9 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Payments parsed from system notifications, waiting for confirmation. */
     val pendingPayments: StateFlow<List<PendingPayment>> = PendingPaymentStore.payments
+
+    /** State of the in-app GitHub Releases updater. */
+    val updateState: StateFlow<UpdateState> = appUpdater.state
 
     // ---------------------------------------------------------------------------------------------
     // Navigation
@@ -405,6 +412,16 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         settingsStore.setIconStyle(style)
         AppIconSwitcher.apply(getApplication(), style)
     }
+
+    fun checkForUpdate() {
+        viewModelScope.launch { appUpdater.check() }
+    }
+
+    fun downloadUpdate() {
+        viewModelScope.launch { appUpdater.download() }
+    }
+
+    fun installUpdate(): InstallOutcome = appUpdater.install()
 
     override fun onCleared() {
         super.onCleared()

@@ -65,6 +65,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yibi.ledger.data.InstallOutcome
 import com.yibi.ledger.domain.AppIconStyle
 import com.yibi.ledger.domain.Category
 import com.yibi.ledger.domain.DateTimes
@@ -113,6 +114,7 @@ fun SettingsScreen(
     val colors = LedgerTheme.colors
     val scope = rememberCoroutineScope()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val updateState by vm.updateState.collectAsStateWithLifecycle()
     val firstDate = remember(entries) {
         entries.minOfOrNull { it.occurredAt }?.let { DateTimes.toLocalDate(it) }
     }
@@ -441,7 +443,7 @@ fun SettingsScreen(
                             )
                             Spacer(Modifier.size(6.dp))
                             Text(
-                                text = "语音识别使用内置的离线中文模型，在本机完成，不联网、不保存录音；本应用不申请网络权限，也不上传账本。卸载应用或清除数据会丢失账目。",
+                                text = "语音识别、通知解析和记账都在本机完成，不保存录音、不上传账本；应用仅在检查更新和下载升级包时访问 GitHub。卸载应用或清除数据会丢失账目。",
                                 style = LedgerType.Meta,
                                 color = colors.inkTertiary,
                                 lineHeight = 18.sp,
@@ -502,6 +504,21 @@ fun SettingsScreen(
                         }
                     }
                 }
+
+                SectionLabel("关于与更新")
+                UpdateCard(
+                    state = updateState,
+                    onCheck = { vm.checkForUpdate() },
+                    onDownload = { vm.downloadUpdate() },
+                    onInstall = {
+                        when (vm.installUpdate()) {
+                            InstallOutcome.NEED_PERMISSION ->
+                                onMessage("请允许「一笔记账」安装未知应用，返回后再点安装更新")
+                            InstallOutcome.FAILED -> onMessage("无法打开系统安装程序，请重试")
+                            InstallOutcome.INSTALLER_OPENED -> Unit
+                        }
+                    },
+                )
 
                 BrandFooter()
                 Spacer(Modifier.size(12.dp))
