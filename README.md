@@ -4,7 +4,7 @@
 
 原生 Android 应用（Kotlin + Jetpack Compose Material3），`minSdk 26` / `targetSdk 36`，数据全部保存在本机 SQLite。
 
-**下载**：[GitHub Releases](https://github.com/nikexiaobai/yibi-ledger/releases) 提供安装包 `一笔记账-v1.3.0.apk` 与离线语音模型 `sensevoice-zh.zip`（153 MB，超过仓库单文件限制，故作为 Release 附件发布）。
+**下载**：[GitHub Releases](https://github.com/nikexiaobai/yibi-ledger/releases) 提供安装包 `yibi-ledger-v1.3.0.apk` 与离线语音模型 `sensevoice-zh.zip`（153 MB，超过仓库单文件限制，故作为 Release 附件发布）。
 
 ---
 
@@ -95,7 +95,7 @@
 
 ### 直接安装 APK
 
-从 [GitHub Releases](https://github.com/nikexiaobai/yibi-ledger/releases) 下载 `一笔记账-v1.3.0.apk`。
+从 [GitHub Releases](https://github.com/nikexiaobai/yibi-ledger/releases) 下载 `yibi-ledger-v1.3.0.apk`。
 
 或使用 Gradle 产物：
 
@@ -106,7 +106,7 @@ app/build/outputs/apk/release/app-release.apk
 安装（需开启「安装未知来源应用」）：
 
 ```bash
-adb install -r 一笔记账-v1.3.0.apk
+adb install -r yibi-ledger-v1.3.0.apk
 ```
 
 > Release 包由项目内本地自签名 key 签名（`keystore/` 与 `keystore.properties` 已加入 `.gitignore`，不会提交）。如果提示签名不一致，请保留旧应用和数据，检查安装包来源。安装包约 180 MB，主要是内置的离线中文语音模型（`app/src/main/assets/offline_asr/sensevoice-zh.zip`）；支持 arm64-v8a 与 armeabi-v7a。
