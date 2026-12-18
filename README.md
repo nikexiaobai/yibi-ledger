@@ -4,7 +4,14 @@
 
 原生 Android 应用（Kotlin + Jetpack Compose Material3），`minSdk 26` / `targetSdk 36`，数据全部保存在本机 SQLite。
 
-**下载**：[GitHub Releases](https://github.com/nikexiaobai/yibi-ledger/releases) 提供安装包 `yibi-ledger-v1.3.0.apk` 与离线语音模型 `sensevoice-zh.zip`（153 MB，超过仓库单文件限制，故作为 Release 附件发布）。
+**下载**：[GitHub Releases](https://github.com/nikexiaobai/yibi-ledger/releases) 提供安装包 `yibi-ledger-v1.4.0.apk` 与离线语音模型 `sensevoice-zh.zip`（153 MB，超过仓库单文件限制，故作为 Release 附件发布）。
+
+---
+
+## v1.4.0 更新
+
+- **通知自动记账**：在 设置 → 自动记账 → 通知自动记账 中开启「通知使用权」后，微信支付、支付宝、云闪付及常见银行 App 的付款/收款通知会自动生成待确认草稿；首页卡片点「查看」核对后入账，支持修改分类、金额、备注与忽略。全部在本机解析，不联网、不上传。
+- **应用图标配色**：设置 → 应用图标 提供 6 套配色：朱砂（默认）、黛蓝、松绿、墨紫、湖青、玄墨，点选即可切换桌面图标，选择会持久保存。
 
 ---
 
@@ -76,6 +83,10 @@
   - 设置 → 每月预算（或首页月视图预算块）设定一个循环使用的每月金额；可随时修改或清除。
   - 首页月视图显示「本月预算 / 还剩（超支时变红并显示超出额）/ 已用百分比 + 进度条」；剩余 = 预算 − 当月支出，新增/编辑/删除/撤销账目或改预算后即时重算。
   - 预算仅作提醒，不限制记账；未设置时显示一个轻量「设置每月预算」入口。
+- **通知自动记账**（可选，需开启「通知使用权」）
+  - 设置 → 自动记账 → 通知自动记账 → 去开启。开启后监听微信支付、支付宝、云闪付及常见银行 App 的付款/收款通知，自动识别金额、收支方向、商户与时间，并在本机归类。
+  - 首页会出现「收到 N 笔支付通知」卡片，点「查看」进入待确认草稿，核对金额和分类后再保存；关闭或忽略都不会入账。
+  - 仅在本机解析指定支付/银行 App 的通知，不联网、不上传、不申请网络权限；可随时在系统设置中关闭。聊天消息、营销优惠券等非交易通知会被忽略。
 - **本地中文解析器**（无 LLM、无网络、可测试）
   - 金额：阿拉伯数字、中文数字（`十八块五`、`两百五`、`一百零五`、`一万二`、`1万零5`、`1.2万`）、`块/元/毛/角/分/半`、`块钱`、`¥`、千分位、口语尾数（`12块5`、`12块55`）。
   - 多笔：`午饭25，打车18`、`午饭25打车18`、`收入工资8000和奖金1000` 等自动拆成多张草稿，逐张可改。
@@ -95,7 +106,7 @@
 
 ### 直接安装 APK
 
-从 [GitHub Releases](https://github.com/nikexiaobai/yibi-ledger/releases) 下载 `yibi-ledger-v1.3.0.apk`。
+从 [GitHub Releases](https://github.com/nikexiaobai/yibi-ledger/releases) 下载 `yibi-ledger-v1.4.0.apk`。
 
 或使用 Gradle 产物：
 
@@ -106,12 +117,12 @@ app/build/outputs/apk/release/app-release.apk
 安装（需开启「安装未知来源应用」）：
 
 ```bash
-adb install -r yibi-ledger-v1.3.0.apk
+adb install -r yibi-ledger-v1.4.0.apk
 ```
 
 > Release 包由项目内本地自签名 key 签名（`keystore/` 与 `keystore.properties` 已加入 `.gitignore`，不会提交）。如果提示签名不一致，请保留旧应用和数据，检查安装包来源。安装包约 180 MB，主要是内置的离线中文语音模型（`app/src/main/assets/offline_asr/sensevoice-zh.zip`）；支持 arm64-v8a 与 armeabi-v7a。
 >
-> 离线语音模型 `sensevoice-zh.zip` 未纳入 Git 仓库，请从 [Release 附件](https://github.com/nikexiaobai/yibi-ledger/releases/tag/v1.3.0) 下载后放到 `app/src/main/assets/offline_asr/sensevoice-zh.zip`。
+> 离线语音模型 `sensevoice-zh.zip` 未纳入 Git 仓库，请从 [Release 附件](https://github.com/nikexiaobai/yibi-ledger/releases/tag/v1.4.0) 下载后放到 `app/src/main/assets/offline_asr/sensevoice-zh.zip`。
 
 ### 从源码构建
 

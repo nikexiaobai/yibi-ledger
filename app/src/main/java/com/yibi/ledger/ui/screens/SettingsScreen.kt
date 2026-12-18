@@ -1,6 +1,8 @@
 package com.yibi.ledger.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -48,14 +51,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yibi.ledger.domain.AppIconStyle
 import com.yibi.ledger.domain.Category
 import com.yibi.ledger.domain.DateTimes
 import com.yibi.ledger.domain.EntryType
@@ -75,11 +85,14 @@ import com.yibi.ledger.ui.components.LedgerSlider
 import com.yibi.ledger.ui.components.PageTopBar
 import com.yibi.ledger.ui.components.SealBadge
 import com.yibi.ledger.ui.components.TextButtonAction
+import com.yibi.ledger.notify.NotificationAccess
 import com.yibi.ledger.ui.record.RecordRequest
 import com.yibi.ledger.ui.record.VoiceSupport
 import com.yibi.ledger.ui.theme.LedgerTheme
 import com.yibi.ledger.ui.theme.LedgerType
 import com.yibi.ledger.ui.theme.LocalBaseFontScale
+import com.yibi.ledger.ui.theme.iconBackgroundRes
+import com.yibi.ledger.ui.theme.iconForegroundRes
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -111,6 +124,19 @@ fun SettingsScreen(
     var showReset by remember { mutableStateOf(false) }
     var showBudgetEditor by remember { mutableStateOf(false) }
     var resetting by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    var notificationAccessEnabled by remember { mutableStateOf(NotificationAccess.isEnabled(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationAccessEnabled = NotificationAccess.isEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     BackHandler(enabled = !showClearLearned && !showReset && !showBudgetEditor) { onBack() }
 
@@ -294,6 +320,59 @@ fun SettingsScreen(
                     }
                 }
 
+                SectionLabel("自动记账")
+                SettingsCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { NotificationAccess.openSettings(context) }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (notificationAccessEnabled) colors.pineSoft else colors.sunken),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Notifications,
+                                contentDescription = null,
+                                tint = if (notificationAccessEnabled) colors.pine else colors.inkSecondary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "通知自动记账",
+                                style = LedgerType.H3.copy(fontWeight = FontWeight.Medium),
+                                color = colors.ink,
+                            )
+                            Text(
+                                text = if (notificationAccessEnabled) {
+                                    "已开启 · 微信支付、支付宝、云闪付及银行付款通知会生成待确认草稿"
+                                } else {
+                                    "未开启 · 开启后付款通知会自动识别金额和商户，先进入待确认草稿"
+                                },
+                                style = LedgerType.Meta,
+                                color = colors.inkTertiary,
+                            )
+                            Spacer(Modifier.size(2.dp))
+                            Text(
+                                text = "仅在本机读取付款通知，不联网、不上传；可随时在系统设置中关闭",
+                                style = LedgerType.Meta,
+                                color = colors.inkTertiary,
+                            )
+                        }
+                        TextButtonAction(
+                            text = if (notificationAccessEnabled) "管理" else "去开启",
+                            onClick = { NotificationAccess.openSettings(context) },
+                        )
+                    }
+                }
+
                 SectionLabel("阅读")
                 FontScaleCard(
                     settingsFontScale = settings.fontScale,
@@ -312,6 +391,28 @@ fun SettingsScreen(
                             selected = settings.themeMode,
                             onSelect = { vm.setThemeMode(it) },
                             modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                Spacer(Modifier.size(12.dp))
+                SettingsCard {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                        Text(text = "应用图标", style = LedgerType.H3.copy(fontWeight = FontWeight.Medium), color = colors.ink)
+                        Spacer(Modifier.size(2.dp))
+                        Text(
+                            text = "换一套桌面图标配色，不影响账本界面；切换后桌面图标会稍后更新",
+                            style = LedgerType.Meta,
+                            color = colors.inkTertiary,
+                        )
+                        Spacer(Modifier.size(10.dp))
+                        AppIconPicker(
+                            selected = settings.iconStyle,
+                            onSelect = { style ->
+                                if (style != settings.iconStyle) {
+                                    vm.setIconStyle(style)
+                                    onMessage("已切换桌面图标为「${style.label}」")
+                                }
+                            },
                         )
                     }
                 }
@@ -428,7 +529,7 @@ fun SettingsScreen(
         if (showReset) {
             ConfirmDialog(
                 title = "清空所有数据？",
-                message = "将删除全部 ${entries.size} 笔记录和所有自建分类，恢复默认分类，并把显示大小、外观与每月预算恢复默认。此操作不可撤销。",
+                message = "将删除全部 ${entries.size} 笔记录和所有自建分类，恢复默认分类，并把显示大小、外观、应用图标与每月预算恢复默认。此操作不可撤销。",
                 confirmLabel = if (resetting) "正在清空…" else "清空所有数据",
                 onConfirm = {
                     if (resetting) return@ConfirmDialog
@@ -456,6 +557,84 @@ fun SettingsScreen(
                 onClose = { showBudgetEditor = false },
             )
         }
+    }
+}
+
+@Composable
+private fun AppIconPicker(
+    selected: AppIconStyle,
+    onSelect: (AppIconStyle) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        AppIconStyle.entries.chunked(3).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                row.forEach { style ->
+                    IconStyleOption(
+                        style = style,
+                        selected = style == selected,
+                        onClick = { onSelect(style) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconStyleOption(
+    style: AppIconStyle,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LedgerTheme.colors
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .semantics {
+                this.selected = selected
+                contentDescription = "应用图标 ${style.label}"
+            }
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(54.dp)
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) colors.cinnabar else colors.rule,
+                    shape = shape,
+                )
+                .padding(3.dp)
+                .clip(RoundedCornerShape(13.dp)),
+        ) {
+            Image(
+                painter = painterResource(style.iconBackgroundRes),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Image(
+                painter = painterResource(style.iconForegroundRes),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = style.label,
+            style = LedgerType.Label.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            ),
+            color = if (selected) colors.cinnabarDeep else colors.inkSecondary,
+        )
     }
 }
 

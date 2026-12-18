@@ -14,7 +14,8 @@ enum class EntryType(val key: String, val label: String) {
 enum class EntrySource(val key: String) {
     MANUAL("manual"),
     VOICE("voice"),
-    TEXT("text");
+    TEXT("text"),
+    NOTIFICATION("notification");
 
     companion object {
         fun fromKey(key: String): EntrySource = entries.firstOrNull { it.key == key } ?: MANUAL
@@ -140,11 +141,26 @@ enum class ThemeMode(val key: String, val label: String) {
     }
 }
 
+/** Launcher icon colour sets. Each entry maps to a matching `<activity-alias>` in AndroidManifest.xml. */
+enum class AppIconStyle(val key: String, val label: String, val componentName: String) {
+    CINNABAR("cinnabar", "朱砂", "com.yibi.ledger.IconCinnabar"),
+    INDIGO("indigo", "黛蓝", "com.yibi.ledger.IconIndigo"),
+    PINE("pine", "松绿", "com.yibi.ledger.IconPine"),
+    WISTERIA("wisteria", "墨紫", "com.yibi.ledger.IconWisteria"),
+    TEAL("teal", "湖青", "com.yibi.ledger.IconTeal"),
+    INK("ink", "玄墨", "com.yibi.ledger.IconInk");
+
+    companion object {
+        fun fromKey(key: String?): AppIconStyle = entries.firstOrNull { it.key == key } ?: CINNABAR
+    }
+}
+
 data class AppSettings(
     val fontScale: Float = 1.0f,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Monthly expense budget in cents; 0 means no budget set. */
     val monthlyBudgetCents: Long = 0L,
+    val iconStyle: AppIconStyle = AppIconStyle.CINNABAR,
 )
 
 object FontScaleLimits {

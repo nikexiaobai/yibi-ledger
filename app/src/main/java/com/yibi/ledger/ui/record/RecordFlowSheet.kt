@@ -92,11 +92,16 @@ fun RecordFlowSheet(
     val scope = rememberCoroutineScope()
     val today = remember { DateTimes.today() }
 
+    val pendingPayments = (request as? RecordRequest.PendingDrafts)?.payments.orEmpty()
+    val isPendingReview = request is RecordRequest.PendingDrafts
     val initialDrafts = remember {
         when (request) {
             is RecordRequest.New -> emptyList()
             RecordRequest.ManualNew -> listOf(blankDraft(1L))
             is RecordRequest.Edit -> listOf(draftFromEntry(1L, request.entry))
+            is RecordRequest.PendingDrafts -> request.drafts.mapIndexed { index, draft ->
+                draftFromParsed(index + 1L, draft, EntrySource.NOTIFICATION)
+            }
         }
     }
     var nextUid by remember { mutableStateOf(if (initialDrafts.isNotEmpty()) 2L else 1L) }
@@ -108,7 +113,15 @@ fun RecordFlowSheet(
     var editingEntry by remember { mutableStateOf((request as? RecordRequest.Edit)?.entry) }
     var initialSnapshot by remember { mutableStateOf(initialDrafts) }
     var transcription by remember { mutableStateOf("") }
-    var source by remember { mutableStateOf((request as? RecordRequest.Edit)?.entry?.source ?: EntrySource.MANUAL) }
+    var source by remember {
+        mutableStateOf(
+            when (request) {
+                is RecordRequest.Edit -> request.entry.source
+                is RecordRequest.PendingDrafts -> EntrySource.NOTIFICATION
+                else -> EntrySource.MANUAL
+            }
+        )
+    }
     var captureStartText by remember { mutableStateOf((request as? RecordRequest.New)?.startInText == true) }
 
     var pickerDraftUid by remember { mutableStateOf(-1L) }
@@ -145,7 +158,8 @@ fun RecordFlowSheet(
                 saveError = null
             }
             FlowStage.EDITOR -> {
-                if (hasUnsavedChanges()) showDiscardConfirm = true else onCancel()
+                // Closing a payment-notification review keeps the pending items in the queue.
+                if (isPendingReview || !hasUnsavedChanges()) onCancel() else showDiscardConfirm = true
             }
         }
     }
@@ -237,8 +251,14 @@ fun RecordFlowSheet(
                         saving = false
                         saveError = "保存失败，请再试一次"
                     } else {
+                        if (pendingPayments.isNotEmpty()) {
+                            vm.removePendingPayments(pendingPayments.map { it.id }.toSet())
+                        }
                         val message = buildMessage(payload)
-                        val undo: suspend () -> Unit = { vm.undoInserted(outcome) }
+                        val undo: suspend () -> Unit = {
+                            vm.undoInserted(outcome)
+                            if (pendingPayments.isNotEmpty()) vm.restorePendingPayments(pendingPayments)
+                        }
                         stampText = "已记"
                         pendingAfterStamp = { onSavedBatch(message, undo) }
                     }
@@ -307,6 +327,8 @@ fun RecordFlowSheet(
                         categories = categories,
                         editingEntry = editingEntry,
                         transcription = transcription,
+                        pendingReview = isPendingReview,
+                        pendingSourceLabel = pendingPayments.map { it.sourceLabel }.distinct().joinToString("、"),
                         onEditTranscript = { stage = FlowStage.TRANSCRIPT },
                         isEditMode = isEditMode,
                         saving = saving,
@@ -506,6 +528,8 @@ private fun RecordEditorContent(
     categories: List<Category>,
     editingEntry: LedgerEntry?,
     transcription: String,
+    pendingReview: Boolean,
+    pendingSourceLabel: String,
     onEditTranscript: () -> Unit,
     isEditMode: Boolean,
     saving: Boolean,
@@ -543,12 +567,20 @@ private fun RecordEditorContent(
 
     val title = when {
         editingEntry != null -> "编辑记录"
+        pendingReview && drafts.size > 1 -> "确认这 ${drafts.size} 笔支付？"
+        pendingReview -> "确认这笔支付？"
         transcription.isNotBlank() && drafts.size > 1 -> "记这 ${drafts.size} 笔？"
         transcription.isNotBlank() -> "记这一笔？"
         else -> "手动记一笔"
     }
     val subtitle = when {
         editingEntry != null -> "改好之后点保存"
+        pendingReview -> {
+            val rawFrom = pendingSourceLabel.ifBlank { "系统通知" }
+            val from = if (rawFrom.endsWith("通知")) rawFrom else "${rawFrom}通知"
+            if (drafts.any { it.categoryNeedsReview }) "来自${from}，有分类待核对，请核对后保存"
+            else "来自${from}，请核对金额和分类"
+        }
         drafts.any { it.categoryNeedsReview } -> "有分类待核对，点分类可以修改"
         transcription.isNotBlank() -> "请核对金额和分类"
         else -> "记下这一笔"
@@ -679,6 +711,8 @@ private fun RecordEditorContent(
                 text = when {
                     saving -> "保存中…"
                     editingEntry != null -> "保存修改"
+                    pendingReview && drafts.size > 1 -> "确认记 ${drafts.size} 笔"
+                    pendingReview -> "确认记上"
                     drafts.size > 1 -> "确认记 ${drafts.size} 笔"
                     else -> "记上"
                 },

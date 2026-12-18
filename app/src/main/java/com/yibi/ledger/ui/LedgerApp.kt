@@ -69,6 +69,7 @@ fun LedgerApp(vm: LedgerViewModel) {
     val categories by vm.categories.collectAsStateWithLifecycle()
     val entries by vm.allEntries.collectAsStateWithLifecycle()
     val learnedCount by vm.learnedCount.collectAsStateWithLifecycle()
+    val pendingPayments by vm.pendingPayments.collectAsStateWithLifecycle()
 
     LedgerTheme(themeMode = settings.themeMode, fontScale = settings.fontScale) {
         val colors = LedgerTheme.colors
@@ -130,6 +131,26 @@ fun LedgerApp(vm: LedgerViewModel) {
                             vm = vm,
                             categories = categoryList,
                             entries = entryList,
+                            pendingPayments = pendingPayments,
+                            onReviewPending = {
+                                val latest = vm.pendingPayments.value
+                                if (latest.isNotEmpty()) {
+                                    snack = null
+                                    scope.launch {
+                                        val drafts = vm.buildPendingDrafts(latest)
+                                        if (drafts.isNotEmpty()) {
+                                            recordRequest = RecordRequest.PendingDrafts(drafts, latest)
+                                        }
+                                    }
+                                }
+                            },
+                            onDismissPending = {
+                                val latest = vm.pendingPayments.value
+                                if (latest.isNotEmpty()) {
+                                    vm.removePendingPayments(latest.map { it.id }.toSet())
+                                    showSnack("已忽略 ${latest.size} 笔支付通知")
+                                }
+                            },
                             onOpenRecord = { request ->
                                 snack = null
                                 recordRequest = request

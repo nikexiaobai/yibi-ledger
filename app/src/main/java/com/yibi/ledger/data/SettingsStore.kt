@@ -1,6 +1,7 @@
 package com.yibi.ledger.data
 
 import android.content.Context
+import com.yibi.ledger.domain.AppIconStyle
 import com.yibi.ledger.domain.AppSettings
 import com.yibi.ledger.domain.FontScaleLimits
 import com.yibi.ledger.domain.ThemeMode
@@ -22,6 +23,7 @@ class SettingsStore(context: Context) {
             fontScale = safeScale,
             themeMode = ThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.key)),
             monthlyBudgetCents = prefs.getLong(KEY_MONTHLY_BUDGET, 0L).coerceAtLeast(0L),
+            iconStyle = AppIconStyle.fromKey(prefs.getString(KEY_ICON_STYLE, AppIconStyle.CINNABAR.key)),
         )
     }
 
@@ -44,6 +46,11 @@ class SettingsStore(context: Context) {
         _settings.value = _settings.value.copy(monthlyBudgetCents = safe)
     }
 
+    fun setIconStyle(style: AppIconStyle) {
+        prefs.edit().putString(KEY_ICON_STYLE, style.key).apply()
+        _settings.value = _settings.value.copy(iconStyle = style)
+    }
+
     fun resetAll() {
         prefs.edit().clear().apply()
         _settings.value = AppSettings()
@@ -54,5 +61,6 @@ class SettingsStore(context: Context) {
         private const val KEY_FONT_SCALE = "font_scale"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_MONTHLY_BUDGET = "monthly_budget_cents"
+        private const val KEY_ICON_STYLE = "icon_style"
     }
 }

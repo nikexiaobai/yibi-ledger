@@ -7,6 +7,7 @@ import com.yibi.ledger.domain.EntrySource
 import com.yibi.ledger.domain.EntryType
 import com.yibi.ledger.domain.LedgerEntry
 import com.yibi.ledger.domain.Money
+import com.yibi.ledger.domain.PendingPayment
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -19,6 +20,12 @@ sealed interface RecordRequest {
 
     /** Opens an existing record for editing. */
     data class Edit(val entry: LedgerEntry) : RecordRequest
+
+    /** Reviews drafts captured from payment notifications before saving them. */
+    data class PendingDrafts(
+        val drafts: List<EntryDraft>,
+        val payments: List<PendingPayment>,
+    ) : RecordRequest
 }
 
 data class EditableDraft(

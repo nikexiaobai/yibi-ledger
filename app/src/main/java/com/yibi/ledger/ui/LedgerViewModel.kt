@@ -3,10 +3,13 @@ package com.yibi.ledger.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.yibi.ledger.data.AppIconSwitcher
 import com.yibi.ledger.data.CategorySaveResult
 import com.yibi.ledger.data.LedgerRepository
+import com.yibi.ledger.data.PendingPaymentStore
 import com.yibi.ledger.data.SaveOutcome
 import com.yibi.ledger.data.SettingsStore
+import com.yibi.ledger.domain.AppIconStyle
 import com.yibi.ledger.domain.AppSettings
 import com.yibi.ledger.domain.Category
 import com.yibi.ledger.domain.DateTimes
@@ -19,6 +22,7 @@ import com.yibi.ledger.domain.LedgerParser
 import com.yibi.ledger.domain.ParseContext
 import com.yibi.ledger.domain.ParseResult
 import com.yibi.ledger.domain.PeriodState
+import com.yibi.ledger.domain.PendingPayment
 import com.yibi.ledger.domain.PeriodType
 import com.yibi.ledger.domain.Periods
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +53,12 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     private val repository = LedgerRepository(application)
     private val settingsStore = SettingsStore(application)
 
+    init {
+        // Keep the launcher alias in sync with the stored choice (e.g. after an app update).
+        AppIconSwitcher.apply(application, settingsStore.settings.value.iconStyle)
+        PendingPaymentStore.init(application)
+    }
+
     private val revision = MutableStateFlow(0L)
 
     /** null = still loading from SQLite. */
@@ -68,6 +78,9 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     val settings: StateFlow<AppSettings> = settingsStore.settings
+
+    /** Payments parsed from system notifications, waiting for confirmation. */
+    val pendingPayments: StateFlow<List<PendingPayment>> = PendingPaymentStore.payments
 
     // ---------------------------------------------------------------------------------------------
     // Navigation
@@ -234,6 +247,44 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         return withContext(Dispatchers.Default) { LedgerParser.suggestCategory(text, type, context, source) }
     }
 
+    /** Converts queued payment notifications into editable drafts with a category suggestion. */
+    suspend fun buildPendingDrafts(payments: List<PendingPayment>): List<EntryDraft> {
+        if (payments.isEmpty()) return emptyList()
+        val context = parseContext()
+        return withContext(Dispatchers.Default) {
+            payments.map { payment ->
+                val note = payment.note
+                val suggestion = LedgerParser.suggestCategory(note, payment.type, context, EntrySource.NOTIFICATION)
+                EntryDraft(
+                    type = payment.type,
+                    amountCents = payment.amountCents,
+                    categoryId = suggestion.categoryId,
+                    note = note,
+                    occurredAt = payment.occurredAt,
+                    source = EntrySource.NOTIFICATION,
+                    createdAt = payment.createdAt,
+                    rawText = payment.rawText,
+                    autoClassified = suggestion.categoryId.isNotEmpty(),
+                    classificationReason = suggestion.reason,
+                    categoryNeedsReview = suggestion.needsReview,
+                    dateInferred = false,
+                )
+            }
+        }
+    }
+
+    fun removePendingPayments(ids: Set<String>) {
+        PendingPaymentStore.remove(getApplication(), ids)
+    }
+
+    fun restorePendingPayments(items: List<PendingPayment>) {
+        PendingPaymentStore.restore(getApplication(), items)
+    }
+
+    fun clearPendingPayments() {
+        PendingPaymentStore.clear(getApplication())
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Writes
     // ---------------------------------------------------------------------------------------------
@@ -330,6 +381,8 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         withContext(Dispatchers.IO + NonCancellable) {
             repository.resetAllData()
             settingsStore.resetAll()
+            PendingPaymentStore.clear(getApplication())
+            AppIconSwitcher.apply(getApplication(), AppIconStyle.CINNABAR)
             _historyFilter.value = HistoryFilter()
             _homeBackStack.value = emptyList()
             val today = DateTimes.today()
@@ -347,6 +400,11 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     fun setThemeMode(mode: com.yibi.ledger.domain.ThemeMode) = settingsStore.setThemeMode(mode)
 
     fun setMonthlyBudget(cents: Long) = settingsStore.setMonthlyBudget(cents)
+
+    fun setIconStyle(style: AppIconStyle) {
+        settingsStore.setIconStyle(style)
+        AppIconSwitcher.apply(getApplication(), style)
+    }
 
     override fun onCleared() {
         super.onCleared()

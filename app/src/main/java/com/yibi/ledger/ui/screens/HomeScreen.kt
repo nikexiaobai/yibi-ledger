@@ -1,6 +1,8 @@
 package com.yibi.ledger.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,8 +15,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,6 +42,8 @@ import com.yibi.ledger.domain.EntryType
 import com.yibi.ledger.domain.HistoryFilter
 import com.yibi.ledger.domain.LedgerEntry
 import com.yibi.ledger.domain.LedgerQueries
+import com.yibi.ledger.domain.Money
+import com.yibi.ledger.domain.PendingPayment
 import com.yibi.ledger.domain.PeriodType
 import com.yibi.ledger.domain.Periods
 import com.yibi.ledger.ui.LedgerViewModel
@@ -53,10 +64,78 @@ import com.yibi.ledger.ui.theme.LedgerType
 import java.time.LocalDate
 
 @Composable
+private fun PendingPaymentsBanner(
+    payments: List<PendingPayment>,
+    onReview: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LedgerTheme.colors
+    val expenseTotal = payments.filter { it.type == EntryType.EXPENSE }.sumOf { it.amountCents }
+    val incomeTotal = payments.filter { it.type == EntryType.INCOME }.sumOf { it.amountCents }
+    val summary = buildString {
+        append("${payments.size} 笔待确认")
+        if (expenseTotal > 0) append(" · 支出 ${Money.format(expenseTotal)}")
+        if (incomeTotal > 0) append(" · 收入 ${Money.format(incomeTotal)}")
+    }
+    val sources = payments.map { it.sourceLabel }.distinct().joinToString("、")
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp),
+        color = colors.card,
+        contentColor = colors.ink,
+        border = BorderStroke(1.dp, colors.cinnabar.copy(alpha = 0.45f)),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(colors.cinnabarSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "付",
+                    style = LedgerType.H3.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.cinnabar,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "收到 ${payments.size} 笔支付通知",
+                    style = LedgerType.H3.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.ink,
+                )
+                Spacer(Modifier.size(2.dp))
+                Text(text = summary, style = LedgerType.Label, color = colors.cinnabarDeep)
+                Text(
+                    text = "$sources · 核对后再入账",
+                    style = LedgerType.Meta,
+                    color = colors.inkTertiary,
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                TextButtonAction(text = "查看", onClick = onReview)
+                TextButtonAction(text = "忽略", onClick = onDismiss, color = colors.inkTertiary)
+            }
+        }
+    }
+}
+
+@Composable
 fun HomeScreen(
     vm: LedgerViewModel,
     categories: List<Category>,
     entries: List<LedgerEntry>,
+    pendingPayments: List<PendingPayment>,
+    onReviewPending: () -> Unit,
+    onDismissPending: () -> Unit,
     onOpenRecord: (RecordRequest) -> Unit,
     onEditEntry: (LedgerEntry) -> Unit,
     onOpenHistory: (HistoryFilter) -> Unit,
@@ -113,6 +192,16 @@ fun HomeScreen(
                         onPopBack = { vm.popPeriodBack() },
                         onResetCurrent = { vm.resetToCurrentPeriod() },
                     )
+                }
+                if (pendingPayments.isNotEmpty()) {
+                    item(key = "pending-payments") {
+                        PendingPaymentsBanner(
+                            payments = pendingPayments,
+                            onReview = onReviewPending,
+                            onDismiss = onDismissPending,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                        )
+                    }
                 }
                 item(key = "hero") {
                     HeroReceiptCard(
